@@ -1,0 +1,11 @@
+model_id: openai/gpt-4o-mini
+models_endpoint: https://models.github.ai/inference/chat/completions
+parallel_lobes:
+  - algorithms
+  - automation
+  - data_science
+allowed_licenses:
+  - MIT
+  - Apache-2.0
+  - BSD-3-Clause
+max_new_abilities_per_run: 3

@@ -1,0 +1,293 @@
+"""Lint, test, and register isolated proposals that pass the assimilation gate."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+from core.settings import ROOT, load_config
+
+try:
+    import resource
+except ImportError:
+    resource = None
+
+_ALLOWED_IMPORTS = {
+    "collections",
+    "csv",
+    "datetime",
+    "functools",
+    "itertools",
+    "json",
+    "math",
+    "re",
+    "statistics",
+    "string",
+    "typing",
+}
+_DANGEROUS_NAMES = {
+    "eval",
+    "exec",
+    "compile",
+    "__import__",
+    "getattr",
+    "globals",
+    "locals",
+    "vars",
+    "breakpoint",
+    "input",
+}
+
+
+def _check_source(source: str, *, is_test: bool = False) -> None:
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            modules = (
+                [alias.name.split(".")[0] for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [(node.module or "").split(".")[0]]
+            )
+            allowed = _ALLOWED_IMPORTS | (
+                {"abilities", "pytest"} if is_test else set()
+            )
+            if any(module not in allowed for module in modules):
+                raise ValueError("Proposal imports a module outside the safe allowlist")
+        if isinstance(node, ast.Name) and node.id in _DANGEROUS_NAMES:
+            raise ValueError(f"Proposal uses forbidden operation: {node.id}")
+        if isinstance(node, ast.Attribute) and (
+            node.attr in {"system", "popen", "spawn", "exec", "eval"}
+            or node.attr.startswith("__")
+            or node.attr.endswith("__")
+        ):
+            raise ValueError(f"Proposal uses forbidden attribute: {node.attr}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _DANGEROUS_NAMES:
+                raise ValueError(f"Proposal uses forbidden operation: {node.func.id}")
+            if node.func.id == "open":
+                raise ValueError("Proposal may not perform file I/O")
+        if (
+            isinstance(node, ast.keyword)
+            and node.arg == "shell"
+            and isinstance(node.value, ast.Constant)
+            and node.value.value is True
+        ):
+            raise ValueError("Proposal may not use shell=True")
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
+            raise ValueError("Proposal may not access dunder names")
+
+
+def _run(command: list[str], cwd: Path, timeout: int = 30) -> None:
+    env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(cwd)}
+
+    def limit_child_resources() -> None:
+        if resource is not None:
+            resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
+            memory_limit = 512 * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (memory_limit, memory_limit))
+
+    result = subprocess.run(
+        command,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+        preexec_fn=limit_child_resources if os.name == "posix" else None,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"{' '.join(command)} failed:\n{result.stdout}\n{result.stderr}"
+        )
+
+
+def _registry() -> dict:
+    return json.loads((ROOT / "abilities" / "registry.json").read_text())
+
+
+def _save_registry(registry: dict) -> None:
+    (ROOT / "abilities" / "registry.json").write_text(
+        json.dumps(registry, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _validate_manifest(manifest: dict, manifest_path: Path) -> tuple[str, Path, Path]:
+    name = manifest["name"]
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,59}", name):
+        raise ValueError("Proposal name is not a valid ability identifier")
+    if manifest["ability_file"] != f"{name}.py":
+        raise ValueError("Ability file must match its declared module name")
+    if manifest["test_file"] != f"test_ability_{name}.py":
+        raise ValueError("Test file must match its declared module name")
+    if manifest["domain"] not in load_config()["parallel_lobes"]:
+        raise ValueError("Proposal domain is not a configured lobe")
+    if not isinstance(manifest["description"], str) or not isinstance(
+        manifest["source_repo"], str
+    ):
+        raise TypeError("Proposal description and source repository must be strings")
+    ability_path = manifest_path.parent / f"{name}.py"
+    test_path = manifest_path.parent / f"test_ability_{name}.py"
+    if ability_path.is_symlink() or test_path.is_symlink():
+        raise ValueError("Proposal files may not be symbolic links")
+    return name, ability_path, test_path
+
+
+def _verify_proposal(
+    name: str, source: str, test_source: str, test_name: str
+) -> None:
+    _check_source(source)
+    _check_source(test_source, is_test=True)
+    tree = ast.parse(source)
+    run_function = next(
+        (
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "run"
+        ),
+        None,
+    )
+    if run_function is None:
+        raise ValueError(f"{name} must define run(payload: dict) -> dict")
+    if (
+        not run_function.args.args
+        or run_function.args.args[0].arg != "payload"
+        or not isinstance(run_function.args.args[0].annotation, ast.Name)
+        or run_function.args.args[0].annotation.id != "dict"
+        or not isinstance(run_function.returns, ast.Name)
+        or run_function.returns.id != "dict"
+    ):
+        raise ValueError(f"{name} must define run(payload: dict) -> dict")
+    if not any(
+        (isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "METADATA" for target in node.targets)
+        and isinstance(node.value, ast.Dict))
+        or (isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "METADATA"
+            and isinstance(node.value, ast.Dict))
+        for node in tree.body
+    ):
+        raise ValueError(f"{name} must define a METADATA mapping")
+
+    with tempfile.TemporaryDirectory(prefix="evocore-verify-") as temp:
+        sandbox = Path(temp)
+        (sandbox / "tests").mkdir()
+        test_abilities = sandbox / "tests" / "abilities"
+        test_abilities.mkdir()
+        (test_abilities / "__init__.py").write_text("")
+        (test_abilities / f"{name}.py").write_text(source)
+        (sandbox / "tests" / test_name).write_text(test_source)
+        _run(
+            [
+                sys.executable,
+                "-m",
+                "ruff",
+                "check",
+                f"tests/abilities/{name}.py",
+                f"tests/{test_name}",
+            ],
+            sandbox,
+        )
+        _run(
+            [
+                sys.executable,
+                "-I",
+                "-m",
+                "pytest",
+                "-q",
+                f"tests/{test_name}",
+            ],
+            sandbox,
+        )
+
+
+def assimilate(
+    proposals_root: Path | None = None, *, rejected: list[dict] | None = None
+) -> list[str]:
+    root = proposals_root or ROOT / "proposals"
+    config = load_config()
+    registry = _registry()
+    log_path = ROOT / "web" / "evolution_log.json"
+    evolution_log = json.loads(log_path.read_text())
+    assimilated = []
+    manifests = sorted(root.glob("*/manifest.json")) if root.exists() else []
+    limit = config["max_new_abilities_per_run"]
+
+    for manifest_path in manifests:
+        if len(assimilated) >= limit:
+            break
+        try:
+            manifest = json.loads(manifest_path.read_text())
+            name, ability_path, test_path = _validate_manifest(
+                manifest, manifest_path
+            )
+            if name in {item["name"] for item in registry["abilities"]}:
+                continue
+            source = ability_path.read_text(encoding="utf-8")
+            test_source = test_path.read_text(encoding="utf-8")
+            _verify_proposal(name, source, test_source, test_path.name)
+        except (
+            KeyError,
+            OSError,
+            ValueError,
+            RuntimeError,
+            subprocess.TimeoutExpired,
+        ) as exc:
+            if rejected is not None:
+                rejected.append(
+                    {"proposal": str(manifest_path.parent.name), "reason": str(exc)}
+                )
+            continue
+
+        shutil.copyfile(ability_path, ROOT / "abilities" / f"{name}.py")
+        shutil.copyfile(test_path, ROOT / "tests" / test_path.name)
+        record = {
+            "name": name,
+            "domain": manifest["domain"],
+            "description": manifest["description"],
+            "source_repo": manifest["source_repo"],
+            "test_status": "passed",
+        }
+        registry["abilities"].append(record)
+        registry["generation"] += 1
+        evolution_log["generation"] = registry["generation"]
+        evolution_log["last_evolution"] = datetime.now(UTC).isoformat()
+        evolution_log["abilities"].append(
+            {
+                **record,
+                "generation": registry["generation"],
+                "test_proof": "ruff check passed; isolated pytest passed",
+            }
+        )
+        assimilated.append(name)
+
+    _save_registry(registry)
+    log_path.write_text(json.dumps(evolution_log, indent=2) + "\n", encoding="utf-8")
+    return assimilated
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--proposals", type=Path, default=ROOT / "proposals")
+    args = parser.parse_args()
+    rejected = []
+    result = assimilate(args.proposals, rejected=rejected)
+    print(
+        json.dumps(
+            {"assimilated": result, "count": len(result), "rejected": rejected}
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

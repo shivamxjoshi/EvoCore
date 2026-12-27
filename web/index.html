@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>EvoCore · Skill Tree</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <p class="eyebrow">AUTONOMOUS CAPABILITY EVOLUTION</p>
+        <h1>EvoCore <span>Skill Tree</span></h1>
+        <p class="intro">Small, tested abilities grown through parallel reasoning.</p>
+      </header>
+      <section class="metrics" aria-label="Evolution statistics">
+        <article class="metric"><span>Generation</span><strong id="generation">—</strong></article>
+        <article class="metric"><span>Assimilated abilities</span><strong id="total">—</strong></article>
+        <article class="metric"><span>Last evolution</span><strong id="last-evolution">—</strong></article>
+      </section>
+      <section class="tree-section">
+        <div class="section-heading">
+          <div><p class="eyebrow">VERIFIED MODULES</p><h2>Ability skill tree</h2></div>
+          <label class="filter-label" for="domain-filter">Domain
+            <select id="domain-filter"><option value="all">All domains</option></select>
+          </label>
+        </div>
+        <div id="skill-tree" class="skill-tree" aria-live="polite"></div>
+        <p id="status" class="status" role="status">Loading evolution log…</p>
+      </section>
+      <footer>Generated code is listed only after lint and isolated tests pass.</footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

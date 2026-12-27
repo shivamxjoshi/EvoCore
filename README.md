@@ -1,0 +1,44 @@
+# EvoCore
+
+EvoCore is a small Python capability organism. Independent reasoning lobes look for useful gaps, consult public permissively licensed repositories for high-level inspiration, and produce one proposal each. A local verification gate checks proposed code and tests before registering it as a new ability.
+
+```text
+                  daily schedule / manual dispatch
+                               |
+             +-----------------+-----------------+
+             |                 |                 |
+       algorithms         automation        data_science
+        lobe agent          lobe agent          lobe agent
+             |                 |                 |
+             +---------- proposal artifacts ----+
+                               |
+                 static safety + Ruff + pytest
+                               |
+                  registry + evolution log
+                         |             |
+                   Git commit      GitHub Pages
+```
+
+## What evolves
+
+Abilities are standalone modules exposing `run(payload: dict) -> dict` and a `METADATA` mapping. `abilities/registry.json` is the authoritative index. The seeded `text_analyzer` and `json_diff` abilities make the project usable immediately. New code is never copied from repositories; the scout supplies license-filtered metadata and bounded README excerpts as inspiration to GitHub Models, then the assimilation gate checks the generated proposal before it is added.
+
+The gate parses source before execution, rejects unsafe operations and non-allowlisted imports, and runs Ruff plus the proposal's pytest file in a temporary, resource-limited Python process with a timeout. Do not treat generated source as trusted: review changes in repository history and keep the GitHub Actions token scoped to the permissions declared in the workflow.
+
+## Run locally
+
+```bash
+python -m pip install -r requirements.txt
+ruff check .
+pytest -q
+python -m core.lobe_agent --lobe algorithms --offline
+python -m core.assimilator
+```
+
+Offline mode uses deterministic local repository fixtures and the built-in fallback ability generator. For online scouting and model synthesis, set `GITHUB_TOKEN` to a token authorized for public repository search and GitHub Models inference. The token is read from the environment and is never written to files.
+
+## Daily evolution and dashboard
+
+`.github/workflows/parallel_evolution.yml` starts three independent lobe jobs every day at 03:00 UTC and supports manual dispatch with an optional capability name. The assimilation job downloads their proposal artifacts, applies the same local gate, commits only verified abilities and registry/log updates to `main`, and deploys `web/` to GitHub Pages. Enable Pages for the repository with GitHub Actions as the build source. The workflow token needs the declared `contents: write`, `models: read`, Pages, and OIDC permissions.
+
+The dashboard displays the generation count, verified ability total, last evolution time, inspiration repositories, and test status from `web/evolution_log.json`.

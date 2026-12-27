@@ -1,0 +1,19 @@
+{
+  "generation": 0,
+  "abilities": [
+    {
+      "name": "text_analyzer",
+      "domain": "algorithms",
+      "description": "Count words, characters, and lines in text.",
+      "source_repo": "seed",
+      "test_status": "passed"
+    },
+    {
+      "name": "json_diff",
+      "domain": "algorithms",
+      "description": "Report top-level keys added, removed, and changed.",
+      "source_repo": "seed",
+      "test_status": "passed"
+    }
+  ]
+}
