@@ -74,7 +74,7 @@ def test_end_to_end_ability_assimilation(tmp_path, monkeypatch):
         },
     )
     (proposals / "toy.py").write_text(
-        'METADATA = {"name": "toy", "domain": "algorithms"}\n\n'
+        'METADATA = {"name": "toy", "domain": "algorithms", "input_example": {"value": 2}}\n\n'
         "def run(payload: dict) -> dict:\n"
         "    return {'value': payload.get('value', 0) + 1}\n"
     )
@@ -106,3 +106,152 @@ def test_end_to_end_ability_assimilation(tmp_path, monkeypatch):
     assert registry["abilities"][0]["name"] == "toy"
     assert log["abilities"][0]["test_proof"].endswith("pytest passed")
     assert (root / "tests" / "test_ability_toy.py").exists()
+
+
+def test_lobe_can_propose_an_upgrade_for_registered_ability(tmp_path, monkeypatch):
+    root = tmp_path / "organism"
+    (root / "abilities").mkdir(parents=True)
+    (root / "tests").mkdir()
+    (root / "abilities" / "registry.json").write_text(
+        json.dumps({"generation": 1, "abilities": [{"name": "stable_unique"}]})
+    )
+    (root / "abilities" / "stable_unique.py").write_text(
+        "def run(payload: dict) -> dict:\n    return {'items': payload['items']}\n"
+    )
+    (root / "tests" / "test_ability_stable_unique.py").write_text(
+        "def test_existing_behavior():\n    assert True\n"
+    )
+    monkeypatch.setattr(lobe_agent, "ROOT", root)
+
+    proposal_dir = lobe_agent.propose(
+        "algorithms", "stable_unique", offline=True
+    )
+
+    manifest = json.loads((proposal_dir / "manifest.json").read_text())
+    assert manifest["operation"] == "upgrade"
+    ability = (proposal_dir / manifest["ability_file"]).read_text()
+    test = (proposal_dir / manifest["test_file"]).read_text()
+    assimilator._verify_proposal(
+        manifest["name"], ability, test, manifest["test_file"]
+    )
+    assimilator._validate_upgrade(
+        manifest["name"],
+        ability,
+        test,
+        (root / "abilities" / "stable_unique.py").read_text(),
+        (root / "tests" / "test_ability_stable_unique.py").read_text(),
+    )
+
+
+def test_assimilator_requires_upgrades_to_add_tests():
+    source = "METADATA = {'input_example': {}}\n"
+    old_tests = "def test_existing():\n    assert True\n"
+    with pytest.raises(ValueError, match="add at least one new test"):
+        assimilator._validate_upgrade(
+            "toy",
+            source + "VALUE = 1\n",
+            old_tests,
+            source,
+            old_tests,
+        )
+
+
+def test_assimilator_replaces_only_a_verified_upgrade(tmp_path, monkeypatch):
+    root = tmp_path / "organism"
+    proposal_dir = root / "proposals" / "algorithms"
+    for folder in ("abilities", "tests", "web"):
+        (root / folder).mkdir(parents=True, exist_ok=True)
+    (root / "abilities" / "__init__.py").write_text("")
+    (root / "abilities" / "registry.json").write_text(
+        json.dumps(
+            {
+                "generation": 1,
+                "abilities": [
+                    {
+                        "name": "toy",
+                        "domain": "algorithms",
+                        "description": "Original",
+                    }
+                ],
+            }
+        )
+    )
+    (root / "abilities" / "toy.py").write_text(
+        'METADATA = {"name": "toy", "domain": "algorithms", '
+        '"description": "Original", "input_example": {"value": 2}}\n\n'
+        "def run(payload: dict) -> dict:\n"
+        "    return {'value': payload.get('value', 0) + 1}\n"
+    )
+    (root / "tests" / "test_ability_toy.py").write_text(
+        "def test_original_behavior():\n    assert True\n"
+    )
+    (root / "web" / "evolution_log.json").write_text(
+        json.dumps(
+            {
+                "generation": 1,
+                "last_evolution": None,
+                "abilities": [{"name": "toy", "description": "Original"}],
+            }
+        )
+    )
+    (root / "evo_config.yaml").write_text(
+        "max_new_abilities_per_run: 3\nallowed_licenses: [MIT]\n"
+    )
+    proposal_dir.mkdir(parents=True)
+    source = (
+        'METADATA = {"name": "toy", "domain": "algorithms", '
+        '"description": "Enhanced", "input_example": {"value": 2, "double": True}}\n\n'
+        "def run(payload: dict) -> dict:\n"
+        "    value = payload.get('value', 0) + 1\n"
+        "    if payload.get('double', False):\n"
+        "        value *= 2\n"
+        "    return {'value': value}\n"
+    )
+    test_source = (
+        "from abilities.toy import run\n\n\n"
+        "def test_original_behavior_is_preserved():\n"
+        "    assert run({'value': 2}) == {'value': 3}\n\n\n"
+        "def test_optional_double_feature():\n"
+        "    assert run({'value': 2, 'double': True}) == {'value': 6}\n"
+    )
+    (proposal_dir / "toy.py").write_text(source)
+    (proposal_dir / "test_ability_toy.py").write_text(test_source)
+    (proposal_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "name": "toy",
+                "domain": "algorithms",
+                "description": "Enhanced",
+                "source_repo": "seed",
+                "ability_file": "toy.py",
+                "test_file": "test_ability_toy.py",
+                "operation": "upgrade",
+            }
+        )
+    )
+    monkeypatch.setattr(assimilator, "ROOT", root)
+    monkeypatch.setattr(
+        assimilator,
+        "load_config",
+        lambda: {
+            "max_new_abilities_per_run": 3,
+            "parallel_lobes": ["algorithms", "automation", "data_science"],
+        },
+    )
+
+    assert assimilator.assimilate(root / "proposals") == ["toy"]
+    registry = json.loads((root / "abilities" / "registry.json").read_text())
+    log = json.loads((root / "web" / "evolution_log.json").read_text())
+    assert registry["generation"] == 2
+    assert registry["abilities"] == [
+        {
+            "name": "toy",
+            "domain": "algorithms",
+            "description": "Enhanced",
+            "input_example": {"value": 2, "double": True},
+            "source_repo": "seed",
+            "test_status": "passed",
+        }
+    ]
+    assert len(log["abilities"]) == 1
+    assert log["abilities"][0]["generation"] == 2

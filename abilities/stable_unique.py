@@ -1,6 +1,11 @@
 """Generated deterministic ability."""
 
-METADATA = {'name': 'stable_unique', 'domain': 'algorithms', 'description': 'Remove duplicate JSON-compatible values while preserving order.'}
+METADATA = {
+    "name": "stable_unique",
+    "domain": "algorithms",
+    "description": "Remove duplicate JSON-compatible values while preserving order.",
+    "input_example": {"items": [1, 2, 1]},
+}
 
 def run(payload: dict) -> dict:
     values = payload.get("items", [])

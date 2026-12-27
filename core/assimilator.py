@@ -115,6 +115,59 @@ def _registry() -> dict:
     return json.loads((ROOT / "abilities" / "registry.json").read_text())
 
 
+def _metadata(source: str, name: str) -> dict:
+    tree = ast.parse(source)
+    assignment = next(
+        (
+            node
+            for node in tree.body
+            if (
+                isinstance(node, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name) and target.id == "METADATA"
+                    for target in node.targets
+                )
+            )
+            or (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == "METADATA"
+            )
+        ),
+        None,
+    )
+    if assignment is None or assignment.value is None:
+        raise ValueError(f"{name} must define METADATA")
+    try:
+        metadata = ast.literal_eval(assignment.value)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"{name} METADATA must contain literal values") from exc
+    if not isinstance(metadata, dict):
+        raise TypeError(f"{name} METADATA must be a mapping")
+    if not isinstance(metadata.get("input_example"), dict):
+        raise TypeError(f"{name} METADATA must define an input_example mapping")
+    return metadata
+
+
+def _validate_upgrade(
+    name: str, source: str, test_source: str, existing_source: str, existing_test: str
+) -> None:
+    if source == existing_source:
+        raise ValueError(f"{name} upgrade must change the ability implementation")
+    previous_tests = {
+        node.name
+        for node in ast.walk(ast.parse(existing_test))
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    }
+    proposed_tests = {
+        node.name
+        for node in ast.walk(ast.parse(test_source))
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    }
+    if not proposed_tests - previous_tests:
+        raise ValueError(f"{name} upgrade must add at least one new test")
+
+
 def _save_registry(registry: dict) -> None:
     (ROOT / "abilities" / "registry.json").write_text(
         json.dumps(registry, indent=2) + "\n", encoding="utf-8"
@@ -167,17 +220,7 @@ def _verify_proposal(
         or run_function.returns.id != "dict"
     ):
         raise ValueError(f"{name} must define run(payload: dict) -> dict")
-    if not any(
-        (isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "METADATA" for target in node.targets)
-        and isinstance(node.value, ast.Dict))
-        or (isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Name)
-            and node.target.id == "METADATA"
-            and isinstance(node.value, ast.Dict))
-        for node in tree.body
-    ):
-        raise ValueError(f"{name} must define a METADATA mapping")
+    _metadata(source, name)
 
     with tempfile.TemporaryDirectory(prefix="evocore-verify-") as temp:
         sandbox = Path(temp)
@@ -231,14 +274,41 @@ def assimilate(
             name, ability_path, test_path = _validate_manifest(
                 manifest, manifest_path
             )
-            if name in {item["name"] for item in registry["abilities"]}:
+            existing_index = next(
+                (
+                    index
+                    for index, item in enumerate(registry["abilities"])
+                    if item["name"] == name
+                ),
+                None,
+            )
+            operation = manifest.get("operation", "create")
+            if operation not in {"create", "upgrade"}:
+                raise ValueError("Proposal operation must be create or upgrade")
+            if operation == "create" and existing_index is not None:
                 continue
+            if operation == "upgrade" and existing_index is None:
+                raise ValueError("Upgrade proposal must target a registered ability")
             source = ability_path.read_text(encoding="utf-8")
             test_source = test_path.read_text(encoding="utf-8")
             _verify_proposal(name, source, test_source, test_path.name)
+            if operation == "upgrade":
+                existing_source = (ROOT / "abilities" / f"{name}.py").read_text(
+                    encoding="utf-8"
+                )
+                existing_test_path = ROOT / "tests" / test_path.name
+                existing_test = (
+                    existing_test_path.read_text(encoding="utf-8")
+                    if existing_test_path.exists()
+                    else ""
+                )
+                _validate_upgrade(
+                    name, source, test_source, existing_source, existing_test
+                )
         except (
             KeyError,
             OSError,
+            TypeError,
             ValueError,
             RuntimeError,
             subprocess.TimeoutExpired,
@@ -249,26 +319,44 @@ def assimilate(
                 )
             continue
 
+        metadata = _metadata(source, name)
         shutil.copyfile(ability_path, ROOT / "abilities" / f"{name}.py")
         shutil.copyfile(test_path, ROOT / "tests" / test_path.name)
         record = {
             "name": name,
             "domain": manifest["domain"],
-            "description": manifest["description"],
+            "description": metadata.get("description", manifest["description"]),
+            "input_example": metadata["input_example"],
             "source_repo": manifest["source_repo"],
             "test_status": "passed",
         }
-        registry["abilities"].append(record)
+        if operation == "upgrade":
+            registry["abilities"][existing_index] = record
+        else:
+            registry["abilities"].append(record)
         registry["generation"] += 1
         evolution_log["generation"] = registry["generation"]
         evolution_log["last_evolution"] = datetime.now(UTC).isoformat()
-        evolution_log["abilities"].append(
-            {
-                **record,
-                "generation": registry["generation"],
-                "test_proof": "ruff check passed; isolated pytest passed",
-            }
-        )
+        log_record = {
+            **record,
+            "generation": registry["generation"],
+            "test_proof": "ruff check passed; isolated pytest passed",
+        }
+        if operation == "upgrade":
+            log_index = next(
+                (
+                    index
+                    for index, item in enumerate(evolution_log["abilities"])
+                    if item["name"] == name
+                ),
+                None,
+            )
+            if log_index is None:
+                evolution_log["abilities"].append(log_record)
+            else:
+                evolution_log["abilities"][log_index] = log_record
+        else:
+            evolution_log["abilities"].append(log_record)
         assimilated.append(name)
 
     _save_registry(registry)

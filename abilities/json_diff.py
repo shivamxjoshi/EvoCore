@@ -5,6 +5,7 @@ METADATA = {
     "domain": "algorithms",
     "description": "Report top-level keys added, removed, and changed.",
     "source_repo": "seed",
+    "input_example": {"before": {"name": "EvoCore"}, "after": {"name": "EvoCore", "active": True}},
 }
 
 

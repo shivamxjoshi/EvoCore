@@ -5,6 +5,7 @@ METADATA = {
     "domain": "algorithms",
     "description": "Count words, characters, and lines in text.",
     "source_repo": "seed",
+    "input_example": {"text": "EvoCore grows abilities."},
 }
 
 

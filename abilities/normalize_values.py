@@ -1,6 +1,11 @@
 """Generated deterministic ability."""
 
-METADATA = {'name': 'normalize_values', 'domain': 'data_science', 'description': 'Min-max normalize a numeric list, handling constant inputs.'}
+METADATA = {
+    "name": "normalize_values",
+    "domain": "data_science",
+    "description": "Min-max normalize a numeric list, handling constant inputs.",
+    "input_example": {"values": [2, 4, 6]},
+}
 
 def run(payload: dict) -> dict:
     values = payload.get("values", [])

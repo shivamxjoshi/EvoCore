@@ -5,6 +5,9 @@
       "name": "text_analyzer",
       "domain": "algorithms",
       "description": "Count words, characters, and lines in text.",
+      "input_example": {
+        "text": "EvoCore grows abilities."
+      },
       "source_repo": "seed",
       "test_status": "passed"
     },
@@ -12,6 +15,15 @@
       "name": "json_diff",
       "domain": "algorithms",
       "description": "Report top-level keys added, removed, and changed.",
+      "input_example": {
+        "before": {
+          "name": "EvoCore"
+        },
+        "after": {
+          "name": "EvoCore",
+          "active": true
+        }
+      },
       "source_repo": "seed",
       "test_status": "passed"
     },
@@ -19,6 +31,13 @@
       "name": "stable_unique",
       "domain": "algorithms",
       "description": "Remove duplicate JSON-compatible values while preserving order.",
+      "input_example": {
+        "items": [
+          1,
+          2,
+          1
+        ]
+      },
       "source_repo": "tt-a1i/archify",
       "test_status": "passed"
     },
@@ -26,6 +45,14 @@
       "name": "batch_items",
       "domain": "automation",
       "description": "Split a list into deterministic batches of a requested size.",
+      "input_example": {
+        "items": [
+          1,
+          2,
+          3
+        ],
+        "size": 2
+      },
       "source_repo": "google-research/bert",
       "test_status": "passed"
     },
@@ -33,6 +60,13 @@
       "name": "normalize_values",
       "domain": "data_science",
       "description": "Min-max normalize a numeric list, handling constant inputs.",
+      "input_example": {
+        "values": [
+          2,
+          4,
+          6
+        ]
+      },
       "source_repo": "HKUDS/DeepTutor",
       "test_status": "passed"
     }

@@ -2,7 +2,7 @@ name: Parallel EvoCore Evolution
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       target_ability:
@@ -15,7 +15,7 @@ permissions:
   models: read
 
 concurrency:
-  group: evocore-evolution-main
+  group: evocore-evolution
   cancel-in-progress: false
 
 jobs:
@@ -86,6 +86,10 @@ jobs:
             git commit -m "Evolve verified abilities"
             git push origin HEAD:main
           fi
+      - name: Copy executable abilities into the Pages artifact
+        run: |
+          mkdir -p web/abilities
+          cp abilities/*.py web/abilities/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

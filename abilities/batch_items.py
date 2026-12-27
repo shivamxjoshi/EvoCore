@@ -1,6 +1,11 @@
 """Generated deterministic ability."""
 
-METADATA = {'name': 'batch_items', 'domain': 'automation', 'description': 'Split a list into deterministic batches of a requested size.'}
+METADATA = {
+    "name": "batch_items",
+    "domain": "automation",
+    "description": "Split a list into deterministic batches of a requested size.",
+    "input_example": {"items": [1, 2, 3], "size": 2},
+}
 
 def run(payload: dict) -> dict:
     items = payload.get("items", [])

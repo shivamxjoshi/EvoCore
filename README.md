@@ -33,12 +33,15 @@ ruff check .
 pytest -q
 python -m core.lobe_agent --lobe algorithms --offline
 python -m core.assimilator
+python evo_run.py --list
+python evo_run.py text_analyzer --input '{"text": "hello world"}'
+python core/daemon.py --interval 60
 ```
 
 Offline mode uses deterministic local repository fixtures and the built-in fallback ability generator. For online scouting and model synthesis, set `GITHUB_TOKEN` to a token authorized for public repository search and GitHub Models inference. The token is read from the environment and is never written to files.
 
-## Daily evolution and dashboard
+## Continuous evolution and dashboard
 
-`.github/workflows/parallel_evolution.yml` starts three independent lobe jobs every day at 03:00 UTC and supports manual dispatch with an optional capability name. The assimilation job downloads their proposal artifacts, applies the same local gate, commits only verified abilities and registry/log updates to `main`, and deploys `web/` to GitHub Pages. Enable Pages for the repository with GitHub Actions as the build source. The workflow token needs the declared `contents: write`, `models: read`, Pages, and OIDC permissions.
+`.github/workflows/parallel_evolution.yml` starts three independent lobe jobs every 30 minutes and supports manual dispatch with an optional capability name. Lobes can propose new abilities or tested upgrades to registered ones. The assimilation job downloads their proposal artifacts, applies the same local gate, commits only verified abilities and registry/log updates to `main`, copies modules into `web/abilities/`, and deploys `web/` to GitHub Pages. Enable Pages for the repository with GitHub Actions as the build source. The workflow token needs the declared `contents: write`, `models: read`, Pages, and OIDC permissions.
 
-The dashboard displays the generation count, verified ability total, last evolution time, inspiration repositories, and test status from `web/evolution_log.json`.
+The dashboard displays the generation count, verified ability total, last evolution time, inspiration repositories, and test status from `web/evolution_log.json`. Select any ability to execute its Python module in a lazily loaded Pyodide runtime. The CLI runner only executes registered modules. Run the daemon from the repository root for continuous local cycles; pass `--offline` to use local fallback proposals or `--once` to run a single cycle.
