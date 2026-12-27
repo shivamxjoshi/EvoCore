@@ -1,5 +1,5 @@
 {
-  "generation": 8,
+  "generation": 9,
   "abilities": [
     {
       "name": "text_analyzer",
@@ -28,8 +28,8 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "invocation_count": 3,
-      "last_used": "2026-12-27T22:23:01.309826+00:00"
+      "invocation_count": 4,
+      "last_used": "2026-12-27T22:39:19.963892+00:00"
     },
     {
       "name": "stable_unique",
@@ -135,6 +135,17 @@
       "test_status": "passed",
       "invocation_count": 0,
       "last_used": null
+    },
+    {
+      "name": "markdown_outline",
+      "domain": "algorithms",
+      "description": "Provide a deterministic utility capability for markdown outline.",
+      "input_example": {},
+      "source_repo": "Graphify-Labs/graphify",
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null,
+      "self_uses": 0
     }
   ]
 }
