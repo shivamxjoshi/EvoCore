@@ -1,5 +1,5 @@
 {
-  "generation": 3,
+  "generation": 6,
   "abilities": [
     {
       "name": "text_analyzer",
@@ -68,6 +68,49 @@
         ]
       },
       "source_repo": "HKUDS/DeepTutor",
+      "test_status": "passed"
+    },
+    {
+      "name": "chunk_sequence",
+      "domain": "algorithms",
+      "description": "Split a sequence into fixed-size chunks without reordering.",
+      "input_example": {
+        "items": [
+          1,
+          2,
+          3
+        ],
+        "size": 2
+      },
+      "source_repo": "mlabonne/llm-course",
+      "test_status": "passed"
+    },
+    {
+      "name": "retry_delay",
+      "domain": "automation",
+      "description": "Calculate capped exponential retry delays with an optional base.",
+      "input_example": {
+        "attempt": 3,
+        "base_seconds": 2,
+        "max_seconds": 10
+      },
+      "source_repo": "fatedier/frp",
+      "test_status": "passed"
+    },
+    {
+      "name": "percentile",
+      "domain": "data_science",
+      "description": "Compute the nearest-rank percentile of numeric observations.",
+      "input_example": {
+        "values": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "percentile": 75
+      },
+      "source_repo": "slimtoolkit/slim",
       "test_status": "passed"
     }
   ]

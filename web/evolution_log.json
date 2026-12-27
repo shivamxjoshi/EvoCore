@@ -1,6 +1,6 @@
 {
-  "generation": 3,
-  "last_evolution": "2026-12-27T20:20:07.895420+00:00",
+  "generation": 6,
+  "last_evolution": "2026-12-27T20:36:49.433635+00:00",
   "abilities": [
     {
       "name": "text_analyzer",
@@ -79,6 +79,55 @@
       "source_repo": "HKUDS/DeepTutor",
       "test_status": "passed",
       "generation": 3,
+      "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "chunk_sequence",
+      "domain": "algorithms",
+      "description": "Split a sequence into fixed-size chunks without reordering.",
+      "input_example": {
+        "items": [
+          1,
+          2,
+          3
+        ],
+        "size": 2
+      },
+      "source_repo": "mlabonne/llm-course",
+      "test_status": "passed",
+      "generation": 4,
+      "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "retry_delay",
+      "domain": "automation",
+      "description": "Calculate capped exponential retry delays with an optional base.",
+      "input_example": {
+        "attempt": 3,
+        "base_seconds": 2,
+        "max_seconds": 10
+      },
+      "source_repo": "fatedier/frp",
+      "test_status": "passed",
+      "generation": 5,
+      "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "percentile",
+      "domain": "data_science",
+      "description": "Compute the nearest-rank percentile of numeric observations.",
+      "input_example": {
+        "values": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "percentile": 75
+      },
+      "source_repo": "slimtoolkit/slim",
+      "test_status": "passed",
+      "generation": 6,
       "test_proof": "ruff check passed; isolated pytest passed"
     }
   ]
