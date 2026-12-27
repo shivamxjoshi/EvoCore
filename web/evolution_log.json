@@ -30,7 +30,7 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "self_uses": 0,
+      "self_uses": 1,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -145,5 +145,17 @@
       "generation": 6,
       "test_proof": "ruff check passed; isolated pytest passed"
     }
-  ]
+  ],
+  "self_invocations": [
+    {
+      "ability": "json_diff",
+      "reason": "Computed exact registry changes during assimilation.",
+      "timestamp": "2026-12-27T21:46:41.121851+00:00"
+    }
+  ],
+  "registry_diff": {
+    "added": [],
+    "removed": [],
+    "changed": []
+  }
 }
