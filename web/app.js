@@ -12,8 +12,18 @@ let abilities = [];
 let selectedAbility = null;
 let pyodidePromise;
 
-const pyodideUrl = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js";
-const pyodideIndexUrl = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+const pyodideVersions = [
+  {
+    version: "0.27.8",
+    scriptUrl: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/pyodide.js",
+    indexUrl: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/",
+  },
+  {
+    version: "0.26.4",
+    scriptUrl: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js",
+    indexUrl: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/",
+  },
+];
 
 function textElement(tag, value, className) {
   const element = document.createElement(tag);
@@ -76,23 +86,42 @@ function selectAbility(ability) {
   executePanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function loadPyodideVersion(runtime) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = runtime.scriptUrl;
+    script.onload = async () => {
+      try {
+        if (typeof window.loadPyodide !== "function") {
+          throw new Error(`Pyodide ${runtime.version} loaded without loadPyodide()`);
+        }
+        resolve(await window.loadPyodide({ indexURL: runtime.indexUrl }));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    script.onerror = (event) => {
+      const detail = event.message || "script request failed";
+      reject(new Error(`Pyodide ${runtime.version} script failed: ${detail} (${runtime.scriptUrl})`));
+    };
+    document.head.append(script);
+  });
+}
+
 function loadPyodide() {
   if (!pyodidePromise) {
-    pyodidePromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = pyodideUrl;
-      script.onload = async () => {
-        try {
-          if (typeof window.loadPyodide !== "function") {
-            throw new Error("Pyodide did not initialize");
-          }
-          resolve(await window.loadPyodide({ indexURL: pyodideIndexUrl }));
-        } catch (error) {
-          reject(error);
-        }
-      };
-      script.onerror = () => reject(new Error("Unable to load the Pyodide runtime"));
-      document.head.append(script);
+    const [primary, fallback] = pyodideVersions;
+    const loading = loadPyodideVersion(primary).catch((primaryError) =>
+      loadPyodideVersion(fallback).catch((fallbackError) => {
+        throw new Error(
+          `Pyodide ${primary.version} failed: ${primaryError.message}; ` +
+          `Pyodide ${fallback.version} failed: ${fallbackError.message}`
+        );
+      })
+    );
+    pyodidePromise = loading.catch((error) => {
+      pyodidePromise = null;
+      throw error;
     });
   }
   return pyodidePromise;
