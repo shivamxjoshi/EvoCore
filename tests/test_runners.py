@@ -17,6 +17,7 @@ def test_cli_runner_executes_registered_ability(tmp_path, monkeypatch):
         "characters": 7,
         "words": 2,
         "lines": 1,
+        "complexity": 1,
     }
 
 

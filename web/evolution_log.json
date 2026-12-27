@@ -5,12 +5,13 @@
     {
       "name": "text_analyzer",
       "domain": "algorithms",
-      "description": "Count words, characters, and lines in text.",
+      "description": "Count text statistics and estimate branching complexity.",
       "input_example": {
         "text": "EvoCore grows abilities."
       },
       "source_repo": "seed",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -29,6 +30,7 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -51,6 +53,7 @@
       },
       "source_repo": "tt-a1i/archify",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 7,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
@@ -69,6 +72,7 @@
       },
       "source_repo": "google-research/bert",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 8,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
@@ -85,6 +89,7 @@
       },
       "source_repo": "HKUDS/DeepTutor",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 3,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
@@ -102,6 +107,7 @@
       },
       "source_repo": "mlabonne/llm-course",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 4,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
@@ -116,6 +122,7 @@
       },
       "source_repo": "fatedier/frp",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 5,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
@@ -134,6 +141,7 @@
       },
       "source_repo": "slimtoolkit/slim",
       "test_status": "passed",
+      "self_uses": 0,
       "generation": 6,
       "test_proof": "ruff check passed; isolated pytest passed"
     }

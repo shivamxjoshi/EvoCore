@@ -51,6 +51,10 @@ textarea { resize: vertical; }
 .run-button:disabled { opacity: .65; cursor: wait; }
 .run-status { color: #a9bad1; min-height: 20px; }
 .run-status.error { color: #ff9a9a; }
+.browser-errors { margin-top: 20px; padding: 18px; border: 1px solid #a95050; border-radius: 12px; background: #351c26; }
+.browser-errors h2 { color: #ff9a9a; font-size: 1.15rem; }
+.browser-errors pre { overflow-wrap: anywhere; white-space: pre-wrap; color: #ffdada; }
+.browser-errors a { display: inline-block; text-decoration: none; }
 .output-box { white-space: pre-wrap; overflow-wrap: anywhere; }
 footer { border-top: 1px solid #2a3a50; margin-top: 48px; padding-top: 18px; font-size: .82rem; }
 @media (max-width: 620px) {

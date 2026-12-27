@@ -33,6 +33,7 @@ _ALLOWED_IMPORTS = {
     "statistics",
     "string",
     "typing",
+    "abilities",
 }
 _DANGEROUS_NAMES = {
     "eval",
@@ -228,6 +229,9 @@ def _verify_proposal(
         test_abilities = sandbox / "tests" / "abilities"
         test_abilities.mkdir()
         (test_abilities / "__init__.py").write_text("")
+        for ability_file in (ROOT / "abilities").glob("*.py"):
+            if ability_file.name not in {"__init__.py", f"{name}.py"}:
+                shutil.copyfile(ability_file, test_abilities / ability_file.name)
         (test_abilities / f"{name}.py").write_text(source)
         (sandbox / "tests" / test_name).write_text(test_source)
         _run(
@@ -260,6 +264,7 @@ def assimilate(
     root = proposals_root or ROOT / "proposals"
     config = load_config()
     registry = _registry()
+    registry_before = json.loads(json.dumps(registry))
     log_path = ROOT / "web" / "evolution_log.json"
     evolution_log = json.loads(log_path.read_text())
     assimilated = []
@@ -291,7 +296,30 @@ def assimilate(
                 raise ValueError("Upgrade proposal must target a registered ability")
             source = ability_path.read_text(encoding="utf-8")
             test_source = test_path.read_text(encoding="utf-8")
-            _verify_proposal(name, source, test_source, test_path.name)
+            try:
+                _verify_proposal(name, source, test_source, test_path.name)
+            except RuntimeError as error:
+                from core.healer import heal_file
+
+                error_text = str(error)
+                if f"tests/abilities/{name}.py:" in error_text:
+                    failed_path = ability_path
+                elif (
+                    f"tests/{test_path.name}:" in error_text
+                    or f"tests/{test_path.name}::" in error_text
+                ):
+                    failed_path = test_path
+                else:
+                    raise
+                heal_file(
+                    failed_path.relative_to(ROOT).as_posix(),
+                    error_text,
+                    root=ROOT,
+                    offline=not bool(os.environ.get("GITHUB_TOKEN")),
+                )
+                source = ability_path.read_text(encoding="utf-8")
+                test_source = test_path.read_text(encoding="utf-8")
+                _verify_proposal(name, source, test_source, test_path.name)
             if operation == "upgrade":
                 existing_source = (ROOT / "abilities" / f"{name}.py").read_text(
                     encoding="utf-8"
@@ -322,6 +350,12 @@ def assimilate(
         metadata = _metadata(source, name)
         shutil.copyfile(ability_path, ROOT / "abilities" / f"{name}.py")
         shutil.copyfile(test_path, ROOT / "tests" / test_path.name)
+        previous_record = (
+            registry["abilities"][existing_index]
+            if existing_index is not None
+            else {}
+        )
+        invocation_count = previous_record.get("invocation_count", 0)
         record = {
             "name": name,
             "domain": manifest["domain"],
@@ -329,6 +363,9 @@ def assimilate(
             "input_example": metadata["input_example"],
             "source_repo": manifest["source_repo"],
             "test_status": "passed",
+            "invocation_count": invocation_count,
+            "last_used": previous_record.get("last_used"),
+            "self_uses": invocation_count,
         }
         if operation == "upgrade":
             registry["abilities"][existing_index] = record
@@ -361,6 +398,31 @@ def assimilate(
 
     _save_registry(registry)
     log_path.write_text(json.dumps(evolution_log, indent=2) + "\n", encoding="utf-8")
+    from core.executor import AbilityRouter
+
+    router = AbilityRouter(ROOT)
+    if router.has("json_diff"):
+        before_snapshot = {
+            "_generation": registry_before["generation"],
+            **{
+                item["name"]: item
+                for item in registry_before["abilities"]
+            },
+        }
+        after_snapshot = {
+            "_generation": registry["generation"],
+            **{item["name"]: item for item in registry["abilities"]},
+        }
+        diff = router.invoke(
+            "json_diff",
+            {"before": before_snapshot, "after": after_snapshot},
+            reason="Computed exact registry changes during assimilation.",
+        )
+        evolution_log = json.loads(log_path.read_text(encoding="utf-8"))
+        evolution_log["registry_diff"] = diff
+        log_path.write_text(
+            json.dumps(evolution_log, indent=2) + "\n", encoding="utf-8"
+        )
     return assimilated
 
 

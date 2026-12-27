@@ -3,6 +3,8 @@ import json
 import pytest
 
 from core import assimilator, lobe_agent
+from core.executor import AbilityRouter
+from core.healer import heal_file
 from core.scout import GitHubScout
 
 
@@ -239,7 +241,8 @@ def test_assimilator_replaces_only_a_verified_upgrade(tmp_path, monkeypatch):
         },
     )
 
-    assert assimilator.assimilate(root / "proposals") == ["toy"]
+    rejected = []
+    assert assimilator.assimilate(root / "proposals", rejected=rejected) == ["toy"], rejected
     registry = json.loads((root / "abilities" / "registry.json").read_text())
     log = json.loads((root / "web" / "evolution_log.json").read_text())
     assert registry["generation"] == 2
@@ -251,7 +254,80 @@ def test_assimilator_replaces_only_a_verified_upgrade(tmp_path, monkeypatch):
             "input_example": {"value": 2, "double": True},
             "source_repo": "seed",
             "test_status": "passed",
+            "invocation_count": 0,
+            "last_used": None,
+            "self_uses": 0,
         }
     ]
     assert len(log["abilities"]) == 1
     assert log["abilities"][0]["generation"] == 2
+
+
+def test_executor_records_autonomous_invocations(tmp_path):
+    root = tmp_path / "organism"
+    (root / "abilities").mkdir(parents=True)
+    (root / "web").mkdir()
+    (root / "abilities" / "sample.py").write_text(
+        "def run(payload: dict) -> dict:\n"
+        "    return {'value': payload.get('value', 0) + 1}\n"
+    )
+    (root / "abilities" / "registry.json").write_text(
+        json.dumps({"generation": 0, "abilities": [{"name": "sample"}]})
+    )
+    (root / "web" / "evolution_log.json").write_text(
+        json.dumps({"generation": 0, "abilities": [{"name": "sample"}]})
+    )
+    router = AbilityRouter(root)
+
+    assert router.invoke("sample", {"value": 2}, reason="test cycle") == {"value": 3}
+    router.invoke("sample", {}, reason="second cycle")
+
+    registry = json.loads((root / "abilities" / "registry.json").read_text())
+    log = json.loads((root / "web" / "evolution_log.json").read_text())
+    assert registry["abilities"][0]["invocation_count"] == 2
+    assert registry["abilities"][0]["last_used"]
+    assert log["abilities"][0]["self_uses"] == 2
+    assert len(log["self_invocations"]) == 2
+
+
+def test_healer_patches_and_logs_a_broken_file(tmp_path):
+    root = tmp_path / "organism"
+    for folder in ("core", "tests", "web"):
+        (root / folder).mkdir(parents=True)
+    broken = root / "core" / "broken.py"
+    broken.write_text("def run(payload: dict) -> dict\n    return {'ok': True}\n")
+    (root / "tests" / "test_sample.py").write_text(
+        "def test_sample():\n    assert True\n"
+    )
+    (root / "web" / "app.js").write_text("const ready = true;\n")
+
+    assert heal_file(
+        "core/broken.py",
+        "SyntaxError: expected ':' line 1",
+        root=root,
+        offline=True,
+    )
+    assert broken.read_text().startswith("def run(payload: dict) -> dict:\n")
+    entries = json.loads((root / "metrics" / "healed_errors.json").read_text())
+    assert entries[0]["patched_file"] == "core/broken.py"
+    assert entries[0]["root_cause"] == "Added the missing function-definition colon."
+    assert entries[0]["signature"]
+    assert entries[0]["timestamp"]
+
+
+def test_composite_proposal_can_call_a_registered_ability():
+    source = (
+        "from abilities.text_analyzer import run as analyze\n\n"
+        "METADATA = {'input_example': {'text': 'one two'}}\n\n"
+        "def run(payload: dict) -> dict:\n"
+        "    return analyze(payload)\n"
+    )
+    test_source = (
+        "from abilities.composite import run\n\n\n"
+        "def test_composite_uses_registered_analyzer():\n"
+        "    assert run({'text': 'one two'})['words'] == 2\n"
+    )
+
+    assimilator._verify_proposal(
+        "composite", source, test_source, "test_ability_composite.py"
+    )

@@ -4,12 +4,14 @@
     {
       "name": "text_analyzer",
       "domain": "algorithms",
-      "description": "Count words, characters, and lines in text.",
+      "description": "Count text statistics and estimate branching complexity.",
       "input_example": {
         "text": "EvoCore grows abilities."
       },
       "source_repo": "seed",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "json_diff",
@@ -25,7 +27,9 @@
         }
       },
       "source_repo": "seed",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "stable_unique",
@@ -45,7 +49,9 @@
         ]
       },
       "source_repo": "tt-a1i/archify",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "batch_items",
@@ -61,7 +67,9 @@
         "include_count": true
       },
       "source_repo": "google-research/bert",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "normalize_values",
@@ -75,7 +83,9 @@
         ]
       },
       "source_repo": "HKUDS/DeepTutor",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "chunk_sequence",
@@ -90,7 +100,9 @@
         "size": 2
       },
       "source_repo": "mlabonne/llm-course",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "retry_delay",
@@ -102,7 +114,9 @@
         "max_seconds": 10
       },
       "source_repo": "fatedier/frp",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     },
     {
       "name": "percentile",
@@ -118,7 +132,9 @@
         "percentile": 75
       },
       "source_repo": "slimtoolkit/slim",
-      "test_status": "passed"
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null
     }
   ]
 }

@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#101827">
     <title>EvoCore · Skill Tree</title>
     <link rel="stylesheet" href="style.css">
+    <script defer src="https://cdn.jsdelivr.net/pyodide/v0.27.8/full/pyodide.js"></script>
   </head>
   <body>
     <main class="shell">
@@ -28,6 +29,11 @@
         </div>
         <div id="skill-tree" class="skill-tree" aria-live="polite"></div>
         <p id="status" class="status" role="status">Loading evolution log…</p>
+        <section id="browser-errors" class="browser-errors" aria-live="assertive" hidden>
+          <h2>Browser error</h2>
+          <pre id="browser-error-message"></pre>
+          <a id="auto-heal-link" class="run-button" target="_blank" rel="noopener noreferrer">Auto-Heal This Error</a>
+        </section>
       </section>
       <section id="execute-panel" class="execute-panel" hidden aria-labelledby="execute-title">
         <div class="execute-heading">
@@ -46,8 +52,8 @@
         <p id="run-status" class="run-status" role="status" aria-live="polite"></p>
         <pre id="ability-output" class="code-box output-box" hidden></pre>
       </section>
-      <footer>Generated code is listed only after lint and isolated tests pass. Dashboard v3.</footer>
+      <footer>Generated code is listed only after lint and isolated tests pass. Dashboard v4.</footer>
     </main>
-    <script src="app.js?v=3"></script>
+    <script defer src="app.js?v=4"></script>
   </body>
 </html>

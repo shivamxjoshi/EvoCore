@@ -8,22 +8,56 @@ const abilityInput = document.querySelector("#ability-input");
 const runButton = document.querySelector("#run-ability");
 const runStatus = document.querySelector("#run-status");
 const output = document.querySelector("#ability-output");
+const browserErrors = document.querySelector("#browser-errors");
+const browserErrorMessage = document.querySelector("#browser-error-message");
+const autoHealLink = document.querySelector("#auto-heal-link");
 let abilities = [];
 let selectedAbility = null;
 let pyodidePromise;
 
-const pyodideVersions = [
-  {
-    version: "0.27.8",
-    scriptUrl: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/pyodide.js",
-    indexUrl: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/",
-  },
-  {
-    version: "0.26.4",
-    scriptUrl: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js",
-    indexUrl: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/",
-  },
-];
+function reportBrowserError(error, source = "web/app.js", stack = "") {
+  const message = error instanceof Error ? error.message : String(error);
+  const details = [message, stack || (error instanceof Error ? error.stack : "")]
+    .filter(Boolean)
+    .join("\n");
+  const issueBody = [
+    "Browser-reported self-heal request.",
+    "",
+    `Error message: ${message}`,
+    "",
+    `Stack trace:\n${stack || (error instanceof Error ? error.stack : "Unavailable")}`,
+    "",
+    `Offending file: ${source || "web/app.js"}`,
+    `Browser user-agent: ${navigator.userAgent}`,
+  ].join("\n");
+  const issueUrl = new URL("https://github.com/shivamxjoshi/EvoCore/issues/new");
+  issueUrl.searchParams.set("labels", "self-heal");
+  issueUrl.searchParams.set("title", `Browser error: ${message.slice(0, 100)}`);
+  issueUrl.searchParams.set("body", issueBody);
+  browserErrorMessage.textContent = details;
+  autoHealLink.href = issueUrl.toString();
+  browserErrors.hidden = false;
+}
+
+function healerTarget(source) {
+  const path = String(source || "");
+  const ability = path.match(/(?:^|\/)abilities\/([a-z][a-z0-9_]{0,59})\.py(?:$|[?#])/);
+  if (ability) return `abilities/${ability[1]}.py`;
+  return "web/app.js";
+}
+
+window.onerror = (message, source, line, column, error) => {
+  reportBrowserError(
+    error || new Error(String(message)),
+    healerTarget(source),
+    error?.stack || `${source || "web/app.js"}:${line || 0}:${column || 0}`,
+  );
+  return false;
+};
+
+window.onunhandledrejection = (event) => {
+  reportBrowserError(event.reason || new Error("Unhandled promise rejection"));
+};
 
 function textElement(tag, value, className) {
   const element = document.createElement(tag);
@@ -51,6 +85,13 @@ function render() {
     launch.append(proof);
     launch.addEventListener("click", () => selectAbility(ability));
     card.append(launch);
+    card.append(
+      textElement(
+        "p",
+        `Self-Uses: ${Number.isInteger(ability.self_uses) ? ability.self_uses : 0}`,
+        "self-uses",
+      ),
+    );
     const source = document.createElement("div");
     source.className = "source";
     source.append(document.createTextNode("Inspired by "));
@@ -86,40 +127,14 @@ function selectAbility(ability) {
   executePanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function loadPyodideVersion(runtime) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = runtime.scriptUrl;
-    script.onload = async () => {
-      try {
-        if (typeof window.loadPyodide !== "function") {
-          throw new Error(`Pyodide ${runtime.version} loaded without loadPyodide()`);
-        }
-        resolve(await window.loadPyodide({ indexURL: runtime.indexUrl }));
-      } catch (error) {
-        reject(error);
-      }
-    };
-    script.onerror = (event) => {
-      const detail = event.message || "script request failed";
-      reject(new Error(`Pyodide ${runtime.version} script failed: ${detail} (${runtime.scriptUrl})`));
-    };
-    document.head.append(script);
-  });
-}
-
-function loadPyodide() {
+function getPyodideRuntime() {
   if (!pyodidePromise) {
-    const [primary, fallback] = pyodideVersions;
-    const loading = loadPyodideVersion(primary).catch((primaryError) =>
-      loadPyodideVersion(fallback).catch((fallbackError) => {
-        throw new Error(
-          `Pyodide ${primary.version} failed: ${primaryError.message}; ` +
-          `Pyodide ${fallback.version} failed: ${fallbackError.message}`
-        );
-      })
-    );
-    pyodidePromise = loading.catch((error) => {
+    if (typeof window.loadPyodide !== "function") {
+      return Promise.reject(new Error("Pyodide script is unavailable."));
+    }
+    pyodidePromise = window.loadPyodide({
+      indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/",
+    }).catch((error) => {
       pyodidePromise = null;
       throw error;
     });
@@ -141,7 +156,10 @@ async function executeSelectedAbility() {
     const response = await fetch(`./abilities/${encodeURIComponent(selectedAbility.name)}.py`);
     if (!response.ok) throw new Error(`Ability source returned ${response.status}`);
     const source = await response.text();
-    const pyodide = await loadPyodide();
+    const pyodide = await getPyodideRuntime();
+    pyodide.setStderr({
+      batched: (line) => reportBrowserError(new Error(line), "web/app.js"),
+    });
     pyodide.globals.set("ability_source", source);
     pyodide.globals.set("payload_json", JSON.stringify(payload));
     try {
@@ -159,8 +177,9 @@ async function executeSelectedAbility() {
     output.hidden = false;
     runStatus.textContent = "Ability completed.";
   } catch (error) {
-    runStatus.textContent = error.message;
+    runStatus.textContent = error instanceof Error ? error.message : String(error);
     runStatus.classList.add("error");
+    reportBrowserError(error, `abilities/${selectedAbility.name}.py`);
   } finally {
     runButton.disabled = false;
   }

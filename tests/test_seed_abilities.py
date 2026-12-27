@@ -13,7 +13,14 @@ def test_text_analyzer_counts_text():
         "characters": 13,
         "words": 3,
         "lines": 2,
+        "complexity": 1,
     }
+
+
+def test_text_analyzer_estimates_branching_complexity():
+    assert analyze({"text": "if ready:\n    for item in items:\n        pass"})[
+        "complexity"
+    ] == 3
 
 
 def test_text_analyzer_rejects_non_string():
