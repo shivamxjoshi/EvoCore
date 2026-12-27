@@ -187,11 +187,26 @@ async function executeSelectedAbility() {
 
 async function loadEvolutionLog() {
   try {
-    const response = await fetch("./evolution_log.json", { cache: "no-store" });
-    if (!response.ok) throw new Error(`Evolution log returned ${response.status}`);
-    const log = await response.json();
-    abilities = Array.isArray(log.abilities) ? log.abilities : [];
-    document.querySelector("#generation").textContent = log.generation ?? 0;
+    const [logResponse, registryResponse] = await Promise.all([
+      fetch(`./evolution_log.json?t=${Date.now()}`, { cache: "no-store" }),
+      fetch(`./abilities/registry.json?t=${Date.now()}`, { cache: "no-store" }),
+    ]);
+    if (!logResponse.ok) throw new Error(`Evolution log returned ${logResponse.status}`);
+    if (!registryResponse.ok) throw new Error(`Ability registry returned ${registryResponse.status}`);
+    const [log, registry] = await Promise.all([
+      logResponse.json(),
+      registryResponse.json(),
+    ]);
+    const logAbilities = new Map(
+      (Array.isArray(log.abilities) ? log.abilities : []).map((ability) => [
+        ability.name,
+        ability,
+      ]),
+    );
+    abilities = (Array.isArray(registry.abilities) ? registry.abilities : []).map(
+      (ability) => ({ ...ability, ...logAbilities.get(ability.name) }),
+    );
+    document.querySelector("#generation").textContent = registry.generation ?? 0;
     document.querySelector("#total").textContent = abilities.length;
     document.querySelector("#last-evolution").textContent = log.last_evolution
       ? new Date(log.last_evolution).toLocaleString()

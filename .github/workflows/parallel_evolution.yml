@@ -15,7 +15,6 @@ on:
 permissions:
   contents: write
   issues: write
-  models: read
 
 concurrency:
   group: evocore-evolution
@@ -31,7 +30,6 @@ jobs:
         lobe: [algorithms, automation, data_science]
     permissions:
       contents: read
-      models: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -42,6 +40,8 @@ jobs:
       - name: Propose one ability
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           TARGET_ABILITY: ${{ github.event.inputs.target_ability || '' }}
         run: |
           args=(--lobe "${{ matrix.lobe }}")
@@ -63,7 +63,6 @@ jobs:
       issues: write
       pages: write
       id-token: write
-      models: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -81,6 +80,8 @@ jobs:
         if: github.event_name == 'issues' && contains(github.event.issue.labels.*.name, 'self-heal')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python -m core.healer --issue-number "${{ github.event.issue.number }}"
       - uses: actions/download-artifact@v5
         with:
@@ -88,6 +89,9 @@ jobs:
           pattern: proposal-*
           if-no-artifact-found: ignore
       - name: Verify and assimilate proposals
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python -m core.assimilator --proposals proposals
       - name: Commit verified evolution
         run: |
@@ -110,6 +114,7 @@ jobs:
         run: |
           mkdir -p web/abilities
           cp abilities/*.py web/abilities/
+          cp abilities/registry.json web/abilities/registry.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

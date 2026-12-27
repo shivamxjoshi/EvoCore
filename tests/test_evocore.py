@@ -1,8 +1,9 @@
 import json
+from urllib.error import URLError
 
 import pytest
 
-from core import assimilator, lobe_agent
+from core import assimilator, llm, lobe_agent
 from core.executor import AbilityRouter
 from core.healer import heal_file
 from core.scout import GitHubScout
@@ -143,6 +144,75 @@ def test_lobe_can_propose_an_upgrade_for_registered_ability(tmp_path, monkeypatc
         (root / "abilities" / "stable_unique.py").read_text(),
         (root / "tests" / "test_ability_stable_unique.py").read_text(),
     )
+
+
+def test_unknown_target_ability_is_prioritized_as_a_new_module(tmp_path, monkeypatch):
+    root = tmp_path / "organism"
+    (root / "abilities").mkdir(parents=True)
+    (root / "abilities" / "registry.json").write_text(
+        json.dumps({"generation": 0, "abilities": []})
+    )
+    monkeypatch.setattr(lobe_agent, "ROOT", root)
+
+    proposal_dir = lobe_agent.propose(
+        "algorithms", "My New Ability", offline=True
+    )
+
+    manifest = json.loads((proposal_dir / "manifest.json").read_text())
+    assert manifest["name"] == "my_new_ability"
+    assert manifest["operation"] == "create"
+    assert (proposal_dir / "my_new_ability.py").exists()
+
+
+def test_llm_fails_over_from_gemini_to_openrouter(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "router-test")
+    calls = []
+
+    class Response:
+        def __init__(self, value):
+            self.value = value
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self, _limit):
+            return json.dumps(self.value).encode()
+
+    def fake_urlopen(request, timeout):
+        calls.append(request)
+        assert timeout == 30
+        if "generativelanguage.googleapis.com" in request.full_url:
+            raise URLError("Gemini unavailable")
+        return Response(
+            {"choices": [{"message": {"content": '{"code": "ok"}'}}]}
+        )
+
+    monkeypatch.setattr(llm, "urlopen", fake_urlopen)
+
+    assert llm.generate_json("system", "user", temperature=0, max_tokens=50) == {
+        "code": "ok"
+    }
+    assert len(calls) == 2
+    assert calls[0].get_header("X-goog-api-key") == "gemini-test"
+    assert calls[1].get_header("Authorization") == "Bearer router-test"
+    assert json.loads(calls[1].data)["model"].endswith(":free")
+
+
+def test_llm_reports_failure_when_both_providers_fail(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "router-test")
+
+    def fail_request(*_args, **_kwargs):
+        raise URLError("offline")
+
+    monkeypatch.setattr(llm, "urlopen", fail_request)
+
+    with pytest.raises(RuntimeError, match="All configured LLM providers failed"):
+        llm.generate_json("system", "user", temperature=0, max_tokens=50)
 
 
 def test_assimilator_requires_upgrades_to_add_tests():

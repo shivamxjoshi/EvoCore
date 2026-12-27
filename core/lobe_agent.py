@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from core.executor import AbilityRouter
+from core.llm import generate_json
 from core.scout import GitHubScout
-from core.settings import ROOT, load_config
+from core.settings import ROOT
 
 CATALOG = {
     "algorithms": {
@@ -214,8 +212,31 @@ def _next_capability(lobe: str, target: str | None) -> tuple[str, dict]:
     registry_names = _registry_names()
     if target:
         target_slug = _slug(target)
-        if target_slug in catalog:
-            return target_slug, catalog[target_slug]
+        for target_lobe, target_catalog in CATALOG.items():
+            if target_slug in target_catalog:
+                if target_lobe == lobe:
+                    return target_slug, target_catalog[target_slug]
+                break
+        target_path = ROOT / "abilities" / f"{target_slug}.py"
+        if (
+            target_slug not in registry_names
+            and not target_path.is_file()
+            and lobe == "algorithms"
+        ):
+            description = f"Provide a deterministic utility capability for {target_slug.replace('_', ' ')}."
+            return target_slug, {
+                "description": description,
+                "input_example": {},
+                "code": (
+                    "def run(payload: dict) -> dict:\n"
+                    "    return {'result': payload}\n"
+                ),
+                "test": (
+                    "from abilities.{name} import run\n\n\n"
+                    "def test_target_capability_returns_input_as_result():\n"
+                    "    assert run({'value': 1}) == {'result': {'value': 1}}\n"
+                ),
+            }
     for name, spec in catalog.items():
         if name not in registry_names:
             return name, spec
@@ -223,7 +244,6 @@ def _next_capability(lobe: str, target: str | None) -> tuple[str, dict]:
 
 
 def _model_proposal(
-    config: dict,
     capability: str,
     description: str,
     research: list[dict],
@@ -232,9 +252,6 @@ def _model_proposal(
     existing_test: str = "",
     available_abilities: dict[str, str] | None = None,
 ) -> dict:
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError("GITHUB_TOKEN is not available")
     prompt = {
         "capability": capability,
         "description": description,
@@ -256,37 +273,18 @@ def _model_proposal(
             "You may import abilities by registered module name to build a composite ability; do not copy their source.",
         ],
     }
-    body = json.dumps(
-        {
-            "model": config["model_id"],
-            "messages": [
-                {"role": "system", "content": "Generate safe, small Python utility code. Output only valid JSON."},
-                {"role": "user", "content": json.dumps(prompt)},
-            ],
-            "temperature": 0.2,
-            "max_tokens": 2500,
-        }
-    ).encode()
-    request = urllib.request.Request(
-        config["models_endpoint"],
-        data=body,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
+    return generate_json(
+        "Generate safe, small Python utility code. Output only valid JSON.",
+        json.dumps(prompt),
+        temperature=0.2,
+        max_tokens=2500,
+        required_string_fields=("code", "test_code"),
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        result = json.loads(response.read(500_000))
-    content = result["choices"][0]["message"]["content"]
-    content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
-    return json.loads(content)
 
 
 def propose(lobe: str, target: str | None = None, *, offline: bool = False) -> Path | None:
     if lobe not in CATALOG:
         raise ValueError(f"Unknown lobe: {lobe}")
-    config = load_config()
     name, spec = _next_capability(lobe, target)
     operation = "upgrade" if name in _registry_names() else "create"
     existing_source = ""
@@ -324,7 +322,6 @@ def propose(lobe: str, target: str | None = None, *, offline: bool = False) -> P
     else:
         try:
             proposal = _model_proposal(
-                config,
                 name,
                 spec["description"],
                 research,
@@ -332,7 +329,7 @@ def propose(lobe: str, target: str | None = None, *, offline: bool = False) -> P
                 existing_test=existing_test,
                 available_abilities=available_abilities,
             )
-        except (RuntimeError, urllib.error.URLError, TimeoutError, KeyError, ValueError):
+        except RuntimeError:
             proposal = {}
     code = proposal.get("code")
     test_code = proposal.get("test_code")
