@@ -1,6 +1,6 @@
 {
-  "generation": 10,
-  "last_evolution": "2026-12-27T22:40:08.964983+00:00",
+  "generation": 11,
+  "last_evolution": "2026-12-27T22:45:55.584280+00:00",
   "abilities": [
     {
       "name": "text_analyzer",
@@ -30,7 +30,7 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "self_uses": 5,
+      "self_uses": 6,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -170,6 +170,19 @@
       "self_uses": 0,
       "generation": 10,
       "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "csv_profile",
+      "domain": "algorithms",
+      "description": "Provide a deterministic utility capability for csv profile.",
+      "input_example": {},
+      "source_repo": "JuliusBrussee/caveman",
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null,
+      "self_uses": 0,
+      "generation": 11,
+      "test_proof": "ruff check passed; isolated pytest passed"
     }
   ],
   "self_invocations": [
@@ -197,11 +210,16 @@
       "ability": "json_diff",
       "reason": "Computed exact registry changes during assimilation.",
       "timestamp": "2026-12-27T22:40:09.364997+00:00"
+    },
+    {
+      "ability": "json_diff",
+      "reason": "Computed exact registry changes during assimilation.",
+      "timestamp": "2026-12-27T22:45:55.923432+00:00"
     }
   ],
   "registry_diff": {
     "added": [
-      "config_validate"
+      "csv_profile"
     ],
     "removed": [],
     "changed": [

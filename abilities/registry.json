@@ -1,5 +1,5 @@
 {
-  "generation": 10,
+  "generation": 11,
   "abilities": [
     {
       "name": "text_analyzer",
@@ -28,8 +28,8 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "invocation_count": 5,
-      "last_used": "2026-12-27T22:40:09.364997+00:00"
+      "invocation_count": 6,
+      "last_used": "2026-12-27T22:45:55.923432+00:00"
     },
     {
       "name": "stable_unique",
@@ -153,6 +153,17 @@
       "description": "Provide a deterministic utility capability for config validate.",
       "input_example": {},
       "source_repo": "Graphify-Labs/graphify",
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null,
+      "self_uses": 0
+    },
+    {
+      "name": "csv_profile",
+      "domain": "algorithms",
+      "description": "Provide a deterministic utility capability for csv profile.",
+      "input_example": {},
+      "source_repo": "JuliusBrussee/caveman",
       "test_status": "passed",
       "invocation_count": 0,
       "last_used": null,
