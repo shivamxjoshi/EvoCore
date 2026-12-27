@@ -1,6 +1,6 @@
 {
-  "generation": 0,
-  "last_evolution": null,
+  "generation": 3,
+  "last_evolution": "2026-12-27T20:20:07.895420+00:00",
   "abilities": [
     {
       "name": "text_analyzer",
@@ -19,6 +19,33 @@
       "test_status": "passed",
       "generation": 0,
       "test_proof": "Seed ability"
+    },
+    {
+      "name": "stable_unique",
+      "domain": "algorithms",
+      "description": "Remove duplicate JSON-compatible values while preserving order.",
+      "source_repo": "tt-a1i/archify",
+      "test_status": "passed",
+      "generation": 1,
+      "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "batch_items",
+      "domain": "automation",
+      "description": "Split a list into deterministic batches of a requested size.",
+      "source_repo": "google-research/bert",
+      "test_status": "passed",
+      "generation": 2,
+      "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "normalize_values",
+      "domain": "data_science",
+      "description": "Min-max normalize a numeric list, handling constant inputs.",
+      "source_repo": "HKUDS/DeepTutor",
+      "test_status": "passed",
+      "generation": 3,
+      "test_proof": "ruff check passed; isolated pytest passed"
     }
   ]
 }
