@@ -1,6 +1,6 @@
 {
-  "generation": 9,
-  "last_evolution": "2026-12-27T22:39:19.565676+00:00",
+  "generation": 10,
+  "last_evolution": "2026-12-27T22:40:08.964983+00:00",
   "abilities": [
     {
       "name": "text_analyzer",
@@ -30,7 +30,7 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "self_uses": 4,
+      "self_uses": 5,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -157,6 +157,19 @@
       "self_uses": 0,
       "generation": 9,
       "test_proof": "ruff check passed; isolated pytest passed"
+    },
+    {
+      "name": "config_validate",
+      "domain": "algorithms",
+      "description": "Provide a deterministic utility capability for config validate.",
+      "input_example": {},
+      "source_repo": "Graphify-Labs/graphify",
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null,
+      "self_uses": 0,
+      "generation": 10,
+      "test_proof": "ruff check passed; isolated pytest passed"
     }
   ],
   "self_invocations": [
@@ -179,11 +192,16 @@
       "ability": "json_diff",
       "reason": "Computed exact registry changes during assimilation.",
       "timestamp": "2026-12-27T22:39:19.963892+00:00"
+    },
+    {
+      "ability": "json_diff",
+      "reason": "Computed exact registry changes during assimilation.",
+      "timestamp": "2026-12-27T22:40:09.364997+00:00"
     }
   ],
   "registry_diff": {
     "added": [
-      "markdown_outline"
+      "config_validate"
     ],
     "removed": [],
     "changed": [
