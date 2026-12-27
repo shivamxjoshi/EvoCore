@@ -1,6 +1,6 @@
 {
-  "generation": 6,
-  "last_evolution": "2026-12-27T20:36:49.433635+00:00",
+  "generation": 8,
+  "last_evolution": "2026-12-27T21:10:17.108327+00:00",
   "abilities": [
     {
       "name": "text_analyzer",
@@ -40,12 +40,18 @@
         "items": [
           1,
           2,
-          1
+          1,
+          {
+            "a": 1
+          },
+          {
+            "a": 1
+          }
         ]
       },
       "source_repo": "tt-a1i/archify",
       "test_status": "passed",
-      "generation": 1,
+      "generation": 7,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
     {
@@ -58,11 +64,12 @@
           2,
           3
         ],
-        "size": 2
+        "size": 2,
+        "include_count": true
       },
       "source_repo": "google-research/bert",
       "test_status": "passed",
-      "generation": 2,
+      "generation": 8,
       "test_proof": "ruff check passed; isolated pytest passed"
     },
     {

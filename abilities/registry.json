@@ -1,5 +1,5 @@
 {
-  "generation": 6,
+  "generation": 8,
   "abilities": [
     {
       "name": "text_analyzer",
@@ -35,7 +35,13 @@
         "items": [
           1,
           2,
-          1
+          1,
+          {
+            "a": 1
+          },
+          {
+            "a": 1
+          }
         ]
       },
       "source_repo": "tt-a1i/archify",
@@ -51,7 +57,8 @@
           2,
           3
         ],
-        "size": 2
+        "size": 2,
+        "include_count": true
       },
       "source_repo": "google-research/bert",
       "test_status": "passed"

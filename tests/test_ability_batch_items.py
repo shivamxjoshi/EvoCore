@@ -10,3 +10,10 @@ def test_batch_size_must_be_positive():
 
     with pytest.raises(ValueError):
         run({"items": [1], "size": 0})
+
+
+def test_batch_count_is_opt_in():
+    assert run({"items": [1, 2, 3], "size": 2, "include_count": True}) == {
+        "batches": [[1, 2], [3]],
+        "item_count": 3,
+    }

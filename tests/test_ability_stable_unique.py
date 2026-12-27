@@ -10,3 +10,9 @@ def test_stable_unique_rejects_non_list():
 
     with pytest.raises(TypeError):
         run({"items": "not a list"})
+
+
+def test_stable_unique_handles_nested_json_values():
+    assert run({"items": [{"a": 1}, {"a": 1}, [1], [1], 1, True]}) == {
+        "items": [{"a": 1}, [1], 1, True]
+    }
