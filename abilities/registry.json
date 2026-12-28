@@ -1,5 +1,5 @@
 {
-  "generation": 11,
+  "generation": 12,
   "abilities": [
     {
       "name": "text_analyzer",
@@ -28,8 +28,8 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "invocation_count": 9,
-      "last_used": "2026-12-28T07:42:57.417029+00:00"
+      "invocation_count": 10,
+      "last_used": "2026-12-28T08:08:51.190501+00:00"
     },
     {
       "name": "stable_unique",
@@ -164,6 +164,17 @@
       "description": "Provide a deterministic utility capability for csv profile.",
       "input_example": {},
       "source_repo": "JuliusBrussee/caveman",
+      "test_status": "passed",
+      "invocation_count": 0,
+      "last_used": null,
+      "self_uses": 0
+    },
+    {
+      "name": "github_cli",
+      "domain": "algorithms",
+      "description": "Provide a deterministic utility capability for github cli.",
+      "input_example": {},
+      "source_repo": "huggingface/transformers",
       "test_status": "passed",
       "invocation_count": 0,
       "last_used": null,
