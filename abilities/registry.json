@@ -28,8 +28,8 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "invocation_count": 12,
-      "last_used": "2026-12-29T02:09:42.570449+00:00"
+      "invocation_count": 13,
+      "last_used": "2026-12-29T09:52:20.197367+00:00"
     },
     {
       "name": "stable_unique",
