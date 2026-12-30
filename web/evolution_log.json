@@ -30,7 +30,7 @@
       },
       "source_repo": "seed",
       "test_status": "passed",
-      "self_uses": 16,
+      "self_uses": 17,
       "generation": 0,
       "test_proof": "Seed ability"
     },
@@ -278,6 +278,11 @@
       "ability": "json_diff",
       "reason": "Computed exact registry changes during assimilation.",
       "timestamp": "2026-12-29T23:03:53.213838+00:00"
+    },
+    {
+      "ability": "json_diff",
+      "reason": "Computed exact registry changes during assimilation.",
+      "timestamp": "2026-12-30T03:38:44.811846+00:00"
     }
   ],
   "registry_diff": {
